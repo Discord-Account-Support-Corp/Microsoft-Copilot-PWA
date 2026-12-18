@@ -29,8 +29,6 @@
       display: flex;
       flex-direction: column;
     }
-
-    /* Install Gate Screen (Shown in Safari, Hidden in Standalone PWA) */
     #install-gate {
       display: flex;
       flex-direction: column;
@@ -67,8 +65,6 @@
       text-decoration: underline;
       cursor: pointer;
     }
-
-    /* Main PWA Studio (Hidden until launched from Home Screen) */
     #pwa-app {
       display: none;
       flex-direction: column;
@@ -165,7 +161,6 @@
 </head>
 <body>
 
-  <!-- 1. INSTALL GATE: Visible only in browser until added to Home Screen -->
   <div id="install-gate">
     <div class="gate-card">
       <h2>Install Prompt Studio</h2>
@@ -180,7 +175,6 @@
     </div>
   </div>
 
-  <!-- 2. FULL PWA PROMPT STUDIO: Hidden until launched from Home Screen -->
   <div id="pwa-app">
     <header>
       <h1>Prompt Studio for Copilot</h1>
@@ -236,6 +230,10 @@
       document.getElementById('editor').focus();
     }
 
+    function wrap(tagName, inner) {
+      return '\u003C' + tagName + '\u003E' + inner + '\u003C/' + tagName + '\u003E';
+    }
+
     function buildCleanSemanticHTML(node) {
       let out = '';
       node.childNodes.forEach(child => {
@@ -245,24 +243,24 @@
             .replace(/</g, '&lt;')
             .replace(/>/g, '&gt;');
         } else if (child.nodeType === Node.ELEMENT_NODE) {
-          const tag = child.tagName.toLowerCase();
+          const t = child.tagName.toLowerCase();
           const style = child.getAttribute('style') || '';
           const inner = buildCleanSemanticHTML(child);
 
-          if (tag === 'b' || tag === 'strong' || style.includes('font-weight: bold') || style.includes('font-weight: 700')) {
-            out += `<strong>${inner}</strong>`;
-          } else if (tag === 'i' || tag === 'em' || style.includes('font-style: italic')) {
-            out += `<em>${inner}</em>`;
-          } else if (tag === 'ul') {
-            out += `<ul>${inner}</ul>`;
-          } else if (tag === 'ol') {
-            out += `<ol>${inner}</ol>`;
-          } else if (tag === 'li') {
-            out += `<li>${inner}</li>`;
-          } else if (tag === 'div' || tag === 'p') {
-            out += `<p>${inner}</p>`;
-          } else if (tag === 'br') {
-            out += `<br>`;
+          if (t === 'b' || t === 'strong' || style.includes('font-weight: bold') || style.includes('font-weight: 700')) {
+            out += wrap('strong', inner);
+          } else if (t === 'i' || t === 'em' || style.includes('font-style: italic')) {
+            out += wrap('em', inner);
+          } else if (t === 'ul') {
+            out += wrap('ul', inner);
+          } else if (t === 'ol') {
+            out += wrap('ol', inner);
+          } else if (t === 'li') {
+            out += wrap('li', inner);
+          } else if (t === 'div' || t === 'p') {
+            out += wrap('p', inner);
+          } else if (t === 'br') {
+            out += '\u003Cbr\u003E';
           } else {
             out += inner;
           }
@@ -271,31 +269,37 @@
       return out;
     }
 
-    function buildMarkdown(node) {
-      let md = '';
-      node.childNodes.forEach(child => {
-        if (child.nodeType === Node.TEXT_NODE) {
-          md += child.textContent;
-        } else if (child.nodeType === Node.ELEMENT_NODE) {
-          const tag = child.tagName.toLowerCase();
-          const style = child.getAttribute('style') || '';
-          if (tag === 'b' || tag === 'strong' || style.includes('font-weight: bold') || style.includes('font-weight: 700')) {
-            md += `**${buildMarkdown(child)}**`;
-          } else if (tag === 'i' || tag === 'em' || style.includes('font-style: italic')) {
-            md += `*${buildMarkdown(child)}*`;
-          } else if (tag === 'ul') {
-            child.querySelectorAll(':scope > li').forEach(li => {
-              md += `\n- ${buildMarkdown(li).trim()}`;
-            });
-            md += '\n';
-          } else if (tag === 'ol') {
-            let idx = 1;
-            child.querySelectorAll(':scope > li').forEach(li => {
-              md += `\n${idx++}. ${buildMarkdown(li).trim()}`;
-            });
-            md += '\n';
-          } else if (tag === 'div' || tag === 'p') {
-            md += `\n${buildMarkdown(child)}`;
-          } else if (tag === 'br') {
-            md += '\n';
-          } else {
+    function copyForCopilot(openCopilot) {
+      const editor = document.getElementById('editor');
+      if (!editor.textContent.trim()) return;
+
+      const cleanHTML = buildCleanSemanticHTML(editor);
+      const sandbox = document.createElement('div');
+      sandbox.contentEditable = 'true';
+      sandbox.style.position = 'fixed';
+      sandbox.style.left = '-9999px';
+      sandbox.innerHTML = cleanHTML;
+      document.body.appendChild(sandbox);
+
+      const range = document.createRange();
+      range.selectNodeContents(sandbox);
+      const selection = window.getSelection();
+      selection.removeAllRanges();
+      selection.addRange(range);
+      document.execCommand('copy');
+      selection.removeAllRanges();
+      document.body.removeChild(sandbox);
+
+      const toast = document.getElementById('toast');
+      toast.style.opacity = '1';
+      setTimeout(() => { toast.style.opacity = '0'; }, 1800);
+
+      if (openCopilot) {
+        setTimeout(() => {
+          window.open('https://cloud.microsoft', '_blank', 'noopener,noreferrer');
+        }, 300);
+      }
+    }
+  </script>
+</body>
+</html>
