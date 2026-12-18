@@ -1,0 +1,301 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="Prompt Studio">
+  <title>Prompt Studio for Copilot</title>
+  <link rel="manifest" href="manifest.json">
+  <style>
+    :root {
+      --bg: #0f1117;
+      --surface: #1a1d27;
+      --border: #2e3344;
+      --text: #f1f3f9;
+      --muted: #9aa0b4;
+      --accent: #3b82f6;
+      --success: #10b981;
+    }
+    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+    body {
+      margin: 0;
+      padding: env(safe-area-inset-top) 16px env(safe-area-inset-bottom) 16px;
+      background: var(--bg);
+      color: var(--text);
+      font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", sans-serif;
+      height: 100dvh;
+      display: flex;
+      flex-direction: column;
+    }
+
+    /* Install Gate Screen (Shown in Safari, Hidden in Standalone PWA) */
+    #install-gate {
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      align-items: center;
+      text-align: center;
+      height: 100%;
+      padding: 24px;
+    }
+    .gate-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 20px;
+      padding: 28px 24px;
+      max-width: 420px;
+      width: 100%;
+    }
+    .gate-card h2 { margin: 0 0 12px 0; font-size: 22px; }
+    .gate-card p { color: var(--muted); font-size: 15px; line-height: 1.5; margin: 0 0 20px 0; }
+    .steps {
+      text-align: left;
+      background: var(--bg);
+      border-radius: 12px;
+      padding: 14px 18px;
+      font-size: 14px;
+      line-height: 1.7;
+      margin-bottom: 18px;
+    }
+    .preview-link {
+      background: none;
+      border: none;
+      color: var(--muted);
+      font-size: 12px;
+      text-decoration: underline;
+      cursor: pointer;
+    }
+
+    /* Main PWA Studio (Hidden until launched from Home Screen) */
+    #pwa-app {
+      display: none;
+      flex-direction: column;
+      height: 100%;
+    }
+    header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 14px 0;
+    }
+    header h1 { font-size: 18px; margin: 0; font-weight: 600; }
+    .toolbar {
+      display: flex;
+      gap: 8px;
+      padding: 10px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-bottom: none;
+      border-radius: 14px 14px 0 0;
+      flex-wrap: wrap;
+    }
+    .toolbar button {
+      background: #252938;
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 8px 14px;
+      font-size: 15px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    .toolbar button:active { background: var(--accent); border-color: var(--accent); }
+    #editor {
+      flex: 1;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 0 0 14px 14px;
+      padding: 16px;
+      font-size: 17px;
+      line-height: 1.6;
+      overflow-y: auto;
+      outline: none;
+      -webkit-user-select: text;
+      user-select: text;
+    }
+    #editor:empty:before {
+      content: attr(data-placeholder);
+      color: var(--muted);
+      pointer-events: none;
+    }
+    #editor ul, #editor ol { padding-left: 24px; margin: 8px 0; }
+    .actions {
+      display: flex;
+      gap: 10px;
+      padding: 14px 0;
+    }
+    .btn-primary {
+      flex: 1;
+      background: var(--accent);
+      color: #fff;
+      border: none;
+      border-radius: 12px;
+      padding: 15px;
+      font-size: 16px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    .btn-secondary {
+      background: var(--surface);
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 15px 18px;
+      font-size: 16px;
+      cursor: pointer;
+    }
+    #toast {
+      position: fixed;
+      bottom: 90px;
+      left: 50%;
+      transform: translateX(-50%);
+      background: var(--success);
+      color: #fff;
+      padding: 10px 20px;
+      border-radius: 20px;
+      font-size: 14px;
+      font-weight: 600;
+      opacity: 0;
+      transition: opacity 0.25s;
+      pointer-events: none;
+    }
+  </style>
+</head>
+<body>
+
+  <!-- 1. INSTALL GATE: Visible only in browser until added to Home Screen -->
+  <div id="install-gate">
+    <div class="gate-card">
+      <h2>Install Prompt Studio</h2>
+      <p>The rich-text prompt editor stays hidden until this PWA is added to your iPad Home Screen.</p>
+      <div class="steps">
+        1. Tap the <strong>Share</strong> icon in Safari.<br>
+        2. Tap <strong>Add to Home Screen</strong>.<br>
+        3. Ensure <strong>Open as Web App</strong> is ON, then tap <strong>Add</strong>.<br>
+        4. Launch <strong>Prompt Studio</strong> from your Home Screen.
+      </div>
+      <button class="preview-link" onclick="unlockApp()">Already installed? Unlock manually</button>
+    </div>
+  </div>
+
+  <!-- 2. FULL PWA PROMPT STUDIO: Hidden until launched from Home Screen -->
+  <div id="pwa-app">
+    <header>
+      <h1>Prompt Studio for Copilot</h1>
+      <button class="btn-secondary" style="padding: 6px 12px; font-size: 13px;" onclick="clearEditor()">Clear</button>
+    </header>
+
+    <div class="toolbar">
+      <button onmousedown="event.preventDefault()" onclick="format('bold')"><b>B</b></button>
+      <button onmousedown="event.preventDefault()" onclick="format('italic')"><i>I</i></button>
+      <button onmousedown="event.preventDefault()" onclick="format('insertUnorderedList')">• Bulleted List</button>
+      <button onmousedown="event.preventDefault()" onclick="format('insertOrderedList')">1. Numbered List</button>
+    </div>
+
+    <div id="editor" contenteditable="true" data-placeholder="Format your prompt here with Bold, Italic, Bulleted, or Numbered Lists..."></div>
+
+    <div class="actions">
+      <button class="btn-secondary" onclick="copyForCopilot(false)">Copy Formatted</button>
+      <button class="btn-primary" onclick="copyForCopilot(true)">Copy & Open Copilot</button>
+    </div>
+  </div>
+
+  <div id="toast">Formatted Prompt Copied!</div>
+
+  <script>
+    if ('serviceWorker' in navigator) {
+      navigator.serviceWorker.register('service-worker.js');
+    }
+
+    function unlockApp() {
+      document.getElementById('install-gate').style.display = 'none';
+      document.getElementById('pwa-app').style.display = 'flex';
+    }
+
+    function checkStandaloneMode() {
+      const isIOSStandalone = window.navigator.standalone === true;
+      const isDisplayStandalone = window.matchMedia('(display-mode: standalone)').matches;
+      if (isIOSStandalone || isDisplayStandalone) {
+        unlockApp();
+      }
+    }
+
+    window.addEventListener('DOMContentLoaded', checkStandaloneMode);
+    window.matchMedia('(display-mode: standalone)').addEventListener('change', checkStandaloneMode);
+
+    function format(cmd) {
+      document.execCommand('styleWithCSS', false, false);
+      document.execCommand(cmd, false, null);
+      document.getElementById('editor').focus();
+    }
+
+    function clearEditor() {
+      document.getElementById('editor').innerHTML = '';
+      document.getElementById('editor').focus();
+    }
+
+    function buildCleanSemanticHTML(node) {
+      let out = '';
+      node.childNodes.forEach(child => {
+        if (child.nodeType === Node.TEXT_NODE) {
+          out += child.textContent
+            .replace(/&/g, '&amp;')
+            .replace(/</g, '&lt;')
+            .replace(/>/g, '&gt;');
+        } else if (child.nodeType === Node.ELEMENT_NODE) {
+          const tag = child.tagName.toLowerCase();
+          const style = child.getAttribute('style') || '';
+          const inner = buildCleanSemanticHTML(child);
+
+          if (tag === 'b' || tag === 'strong' || style.includes('font-weight: bold') || style.includes('font-weight: 700')) {
+            out += `<strong>${inner}</strong>`;
+          } else if (tag === 'i' || tag === 'em' || style.includes('font-style: italic')) {
+            out += `<em>${inner}</em>`;
+          } else if (tag === 'ul') {
+            out += `<ul>${inner}</ul>`;
+          } else if (tag === 'ol') {
+            out += `<ol>${inner}</ol>`;
+          } else if (tag === 'li') {
+            out += `<li>${inner}</li>`;
+          } else if (tag === 'div' || tag === 'p') {
+            out += `<p>${inner}</p>`;
+          } else if (tag === 'br') {
+            out += `<br>`;
+          } else {
+            out += inner;
+          }
+        }
+      });
+      return out;
+    }
+
+    function buildMarkdown(node) {
+      let md = '';
+      node.childNodes.forEach(child => {
+        if (child.nodeType === Node.TEXT_NODE) {
+          md += child.textContent;
+        } else if (child.nodeType === Node.ELEMENT_NODE) {
+          const tag = child.tagName.toLowerCase();
+          const style = child.getAttribute('style') || '';
+          if (tag === 'b' || tag === 'strong' || style.includes('font-weight: bold') || style.includes('font-weight: 700')) {
+            md += `**${buildMarkdown(child)}**`;
+          } else if (tag === 'i' || tag === 'em' || style.includes('font-style: italic')) {
+            md += `*${buildMarkdown(child)}*`;
+          } else if (tag === 'ul') {
+            child.querySelectorAll(':scope > li').forEach(li => {
+              md += `\n- ${buildMarkdown(li).trim()}`;
+            });
+            md += '\n';
+          } else if (tag === 'ol') {
+            let idx = 1;
+            child.querySelectorAll(':scope > li').forEach(li => {
+              md += `\n${idx++}. ${buildMarkdown(li).trim()}`;
+            });
+            md += '\n';
+          } else if (tag === 'div' || tag === 'p') {
+            md += `\n${buildMarkdown(child)}`;
+          } else if (tag === 'br') {
+            md += '\n';
+          } else {
